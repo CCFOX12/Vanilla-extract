@@ -1,0 +1,12 @@
+#ifndef PROGRAM_CONFIG_BLOCK
+#define PROGRAM_CONFIG_BLOCK
+
+#define USE_TEXTURE
+#define USE_LIGHTMAP
+#define USE_FOG
+#define ALPHA_TEST
+#define USE_VOXEL_LIGHT
+#define IS_ENTITY
+#define DEFERRED_GBUFFER_WRITE
+
+#endif

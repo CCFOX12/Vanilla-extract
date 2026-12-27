@@ -1,0 +1,139 @@
+screen.DEBUG=调试
+screen.SHADOWS=阴影
+screen.VOXEL=体素光照
+screen.MATERIAL=自动材质
+screen.WATER=水体
+screen.FOG=雾效
+screen.AA=抗锯齿
+
+option.DEBUG_VIEW=调试视图
+option.DEBUG_VIEW.comment=关：正常光照。1：shadowtex0 深度。2：光照贴图 UV。3：体素彩色光。4：体素占用。5：太阳/月亮像素阴影（白模）。6：世界空间自动法线。7：体素阴影遮挡。
+value.DEBUG_VIEW.0=关
+value.DEBUG_VIEW.1=Shadow Map
+value.DEBUG_VIEW.2=Lightmap UV
+value.DEBUG_VIEW.3=体素彩色光
+value.DEBUG_VIEW.4=体素网格
+value.DEBUG_VIEW.5=像素阴影
+value.DEBUG_VIEW.6=自动法线
+value.DEBUG_VIEW.7=体素阴影遮挡
+
+option.SHADOW_ENABLED=太阳/月亮阴影
+option.SHADOW_ENABLED.comment=开：采样 shadowtex 做像素对齐直射阴影。关：只用原版天光。
+value.SHADOW_ENABLED.0=关
+value.SHADOW_ENABLED.1=开
+
+option.SHADOW_PIXEL_RES=像素对齐分辨率
+option.SHADOW_PIXEL_RES.comment=地形世界空间吸附网格。仅地形启用；实体/水/手不吸附。0 为关闭吸附。
+value.SHADOW_PIXEL_RES.0=关
+value.SHADOW_PIXEL_RES.16=16
+value.SHADOW_PIXEL_RES.32=32
+value.SHADOW_PIXEL_RES.64=64
+
+option.SHADOW_STRENGTH=阴影强度
+option.SHADOW_STRENGTH.comment=直射光占比。越大阴影越实，越小越接近原版通透。夜晚会再乘 0.40。
+
+option.SHADOW_GRAY_LIFT=阴影灰阶提亮
+option.SHADOW_GRAY_LIFT.comment=露天天光阴影的中性灰补光。越大越接近原版浅灰通透。不影响封闭洞穴全黑，也不冲淡火把等彩色方块光。
+
+option.SHADOW_SOFTNESS=阴影边缘渐弱
+option.SHADOW_SOFTNESS.comment=0 为硬像素阴影。越大接触处仍清晰，高处遮挡最多展开约 1~2 像素。固定 Vogel 核，无随机旋转。
+
+option.SHADOW_PENUMBRA_STEPS=阴影渐弱色阶
+option.SHADOW_PENUMBRA_STEPS.comment=把半影量化成干净的像素阶梯。0 为平滑渐变。默认 3 档（0/33/67/100）。
+value.SHADOW_PENUMBRA_STEPS.0=平滑(关闭)
+value.SHADOW_PENUMBRA_STEPS.2=2
+value.SHADOW_PENUMBRA_STEPS.3=3
+value.SHADOW_PENUMBRA_STEPS.4=4
+value.SHADOW_PENUMBRA_STEPS.6=6
+
+option.SHADOW_DISTORT_BIAS=阴影畸变
+option.SHADOW_DISTORT_BIAS.comment=Shadow Map 向中心集中分辨率。越大近处越清晰、远处越糊。
+
+option.shadowMapResolution=Shadow Map 分辨率
+option.shadowMapResolution.comment=方形阴影贴图边长（像素）。越大越锐、越费。
+option.shadowDistance=阴影距离
+option.shadowDistance.comment=阴影通道半径（方块）。须大于等于 voxelDistance（64）。
+
+option.VOXEL_LIGHT_DECAY=光照衰减
+option.VOXEL_LIGHT_DECAY.comment=Floodfill 每步衰减。越小掉得越快。
+option.VOXEL_EMIT_BOOST=光源强度
+option.VOXEL_EMIT_BOOST.comment=写入 Floodfill 前乘在发光体亮度上。
+option.VOXEL_SNAP_GRID=吸附体素中心
+option.VOXEL_SNAP_GRID.comment=关：三线性。开：采样格心，更块状。
+value.VOXEL_SNAP_GRID.0=关
+value.VOXEL_SNAP_GRID.1=开
+
+option.VOXEL_SHADOW_ENABLED=体素光源阴影
+option.VOXEL_SHADOW_ENABLED.comment=开：3D DDA 对彩色方块光做遮挡与玻璃染色投影。
+value.VOXEL_SHADOW_ENABLED.0=关
+value.VOXEL_SHADOW_ENABLED.1=开
+option.VOXEL_SHADOW_STRENGTH=体素阴影强度
+option.VOXEL_SHADOW_STRENGTH.comment=越大柱影越实。背面仍保留间接反弹，不会全黑。
+option.VOXEL_SHADOW_SOFTNESS=体素阴影半影
+option.VOXEL_SHADOW_SOFTNESS.comment=方块光源火焰半径。0 为单射线硬边。越大柱影边缘越柔，固定四点无闪烁。
+option.VOXEL_SHADOW_PIXEL_LOCK=体素阴影像素对齐
+option.VOXEL_SHADOW_PIXEL_LOCK.comment=仅地形。开：DDA 起点吸附到与太阳阴影相同的像素网格。
+value.VOXEL_SHADOW_PIXEL_LOCK.0=关
+value.VOXEL_SHADOW_PIXEL_LOCK.1=开
+
+option.AUTO_NORMAL_ENABLED=自动法线
+option.AUTO_NORMAL_ENABLED.comment=开：从漫反射贴图生成像素斜角法线。阴影与体素 DDA 仍用原始几何法线。
+value.AUTO_NORMAL_ENABLED.0=关
+value.AUTO_NORMAL_ENABLED.1=开
+option.AUTO_NORMAL_STYLE=法线风格
+option.AUTO_NORMAL_STYLE.comment=16x16 像素锁定：吸附到纹素中心并按整格邻域采样，同一像素内法线恒定。亚像素斜角：不吸附，用 0.35 纹素步进雕细边。
+value.AUTO_NORMAL_STYLE.0=16x16 像素锁定
+value.AUTO_NORMAL_STYLE.1=亚像素斜角
+option.AUTO_NORMAL_STRENGTH=法线强度
+option.AUTO_NORMAL_STRENGTH.comment=凹凸起伏幅度。越大砖缝与木纹越立体。
+option.AUTO_CAVITY_STRENGTH=微缝隙 AO
+option.AUTO_CAVITY_STRENGTH.comment=仅压暗低于周围的缝隙，凸起不提亮。0 为关闭。
+option.AUTO_SPECULAR_STRENGTH=自动高光
+option.AUTO_SPECULAR_STRENGTH.comment=克制 GGX 微高光。泥土草地保持哑光，雨天露天非植被会略润。0 为关闭。
+
+option.TEX_VAR_ENABLED=自然贴图去重复
+option.TEX_VAR_ENABLED.comment=开：泥土/石头/草顶等自然块做 8 向随机旋转翻转，打散 16x16 平铺。木板、石砖等建筑块不受影响。
+value.TEX_VAR_ENABLED.0=关
+value.TEX_VAR_ENABLED.1=开
+option.TEX_VAR_SHIFT=像素循环错位
+option.TEX_VAR_SHIFT.comment=开：旋转后再按 16 像素整数网格循环错位。关：仅旋转翻转。
+value.TEX_VAR_SHIFT.0=关
+value.TEX_VAR_SHIFT.1=开
+option.TEX_VAR_MACRO=大尺度微起伏
+option.TEX_VAR_MACRO.comment=世界空间低频明暗起伏，减轻大片草地与石壁的平铺感。0 为关闭。
+
+option.WATER_CAUSTICS_ENABLED=水底焦散
+option.WATER_CAUSTICS_ENABLED.comment=开：水底像素波纹亮斑。受太阳阴影遮挡。
+value.WATER_CAUSTICS_ENABLED.0=关
+value.WATER_CAUSTICS_ENABLED.1=开
+option.WATER_CAUSTICS_STRENGTH=焦散强度
+option.WATER_CAUSTICS_STRENGTH.comment=水底光斑亮度。越大越明显。
+
+option.SSCS_ENABLED=屏幕空间接触阴影
+option.SSCS_ENABLED.comment=开：近景草花、栅栏与小摆件根部贴地阴影。开销固定 8 步。
+value.SSCS_ENABLED.0=关
+value.SSCS_ENABLED.1=开
+option.SSCS_STRENGTH=接触阴影强度
+option.SSCS_STRENGTH.comment=越大根部接地影越实。仅影响约 38 格内的近景。
+
+option.ATMO_FOG_ENABLED=大气薄雾
+option.ATMO_FOG_ENABLED.comment=开：近中景轻微空气透视。水下、失明、黑暗不受影响。云层不叠加此层。
+value.ATMO_FOG_ENABLED.0=关
+value.ATMO_FOG_ENABLED.1=开
+option.ATMO_FOG_DENSITY=薄雾浓度
+option.ATMO_FOG_DENSITY.comment=指数衰减倍率。越大远山越早显出空气感。
+option.ATMO_FOG_START=薄雾起始距离
+option.ATMO_FOG_START.comment=从此距离（格）开始累积薄雾。
+option.ATMO_FOG_MAX=薄雾最大不透明度
+option.ATMO_FOG_MAX.comment=第一层薄雾上限，避免涂成白墙。雨天会略增。
+
+option.AA_MODE=抗锯齿
+option.AA_MODE.comment=关闭：原分辨率。FXAA：只平滑几何轮廓，无时域模糊。TAA：时间累积。TAA+CAS：抗锯齿后再做局部极值钳制锐化。
+value.AA_MODE.0=关闭
+value.AA_MODE.1=FXAA（轮廓）
+value.AA_MODE.2=TAA
+value.AA_MODE.3=TAA + CAS
+option.TAA_SHARPEN=CAS 锐化
+option.TAA_SHARPEN.comment=仅 TAA+CAS。把 TAA 涂抹拉回；结果钳在邻域 min/max，不会造出黑白晕圈。
+option.TAA_BLEND_MIN=TAA 静止混合
+option.TAA_BLEND_MIN.comment=静止时当前帧权重。越小越稳、越大跟手越快、鬼影越少。

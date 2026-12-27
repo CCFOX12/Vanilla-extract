@@ -1,0 +1,9 @@
+#ifndef PROGRAM_CONFIG_CLOUDS
+#define PROGRAM_CONFIG_CLOUDS
+
+#define USE_TEXTURE
+#define USE_LIGHTMAP
+#define USE_FOG
+#define IS_CLOUDS
+
+#endif

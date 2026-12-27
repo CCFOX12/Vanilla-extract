@@ -1,0 +1,12 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "启动测试客户端 (1.21.11 Iris)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"${workspaceFolder}/scripts/launch_test_client.ps1\"",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}

@@ -1,0 +1,139 @@
+screen.DEBUG=Debug
+screen.SHADOWS=Shadows
+screen.VOXEL=Voxel Light
+screen.MATERIAL=Auto Material
+screen.WATER=Water
+screen.FOG=Fog
+screen.AA=Anti-Aliasing
+
+option.DEBUG_VIEW=Debug View
+option.DEBUG_VIEW.comment=Off: lit scene. 1: shadowtex0 depth. 2: lightmap UV. 3: voxel colored light. 4: voxel occupancy. 5: pixel-locked sun/moon shadow (untextured). 6: world-space auto normals. 7: voxel shadow occlusion.
+value.DEBUG_VIEW.0=Off
+value.DEBUG_VIEW.1=Shadow Map
+value.DEBUG_VIEW.2=Lightmap UV
+value.DEBUG_VIEW.3=Voxel Light
+value.DEBUG_VIEW.4=Voxel Cells
+value.DEBUG_VIEW.5=Pixel Shadow
+value.DEBUG_VIEW.6=Auto Normal
+value.DEBUG_VIEW.7=Voxel Shadow Occlusion
+
+option.SHADOW_ENABLED=Sun/Moon Shadows
+option.SHADOW_ENABLED.comment=On: sample shadowtex for pixel-locked direct shadows. Off: vanilla sky light only.
+value.SHADOW_ENABLED.0=Off
+value.SHADOW_ENABLED.1=On
+
+option.SHADOW_PIXEL_RES=Pixel-Lock Resolution
+option.SHADOW_PIXEL_RES.comment=World-space snap grid for terrain only. Entities, water, and hand are not snapped. 0 disables locking.
+value.SHADOW_PIXEL_RES.0=Off
+value.SHADOW_PIXEL_RES.16=16
+value.SHADOW_PIXEL_RES.32=32
+value.SHADOW_PIXEL_RES.64=64
+
+option.SHADOW_STRENGTH=Shadow Strength
+option.SHADOW_STRENGTH.comment=Direct-light share. Higher is harder shadows; lower stays closer to vanilla. Night is multiplied by 0.40.
+
+option.SHADOW_GRAY_LIFT=Shadow Gray Lift
+option.SHADOW_GRAY_LIFT.comment=Neutral gray fill in open-sky shadows. Higher is closer to vanilla soft gray. Does not brighten closed caves or wash out colored block light.
+
+option.SHADOW_SOFTNESS=Shadow Softness
+option.SHADOW_SOFTNESS.comment=0 is hard pixel shadows. Higher keeps contact sharp; elevated blockers spread about 1-2 pixels. Fixed Vogel kernel, no random rotation.
+
+option.SHADOW_PENUMBRA_STEPS=Penumbra Steps
+option.SHADOW_PENUMBRA_STEPS.comment=Quantize the penumbra into clean pixel bands. 0 is a smooth falloff. Default 3 (0/33/67/100).
+value.SHADOW_PENUMBRA_STEPS.0=Smooth (Off)
+value.SHADOW_PENUMBRA_STEPS.2=2
+value.SHADOW_PENUMBRA_STEPS.3=3
+value.SHADOW_PENUMBRA_STEPS.4=4
+value.SHADOW_PENUMBRA_STEPS.6=6
+
+option.SHADOW_DISTORT_BIAS=Shadow Distortion
+option.SHADOW_DISTORT_BIAS.comment=Focuses shadow-map texels toward the center. Higher is sharper nearby and softer at the edge.
+
+option.shadowMapResolution=Shadow Map Resolution
+option.shadowMapResolution.comment=Square shadow map size in pixels. Higher is sharper and more expensive.
+option.shadowDistance=Shadow Distance
+option.shadowDistance.comment=Shadow pass radius in blocks. Must stay at or above voxelDistance (64).
+
+option.VOXEL_LIGHT_DECAY=Light Decay
+option.VOXEL_LIGHT_DECAY.comment=Per-step floodfill attenuation. Lower values fade faster.
+option.VOXEL_EMIT_BOOST=Emitter Boost
+option.VOXEL_EMIT_BOOST.comment=Multiplies packed emitter intensity before floodfill injects light.
+option.VOXEL_SNAP_GRID=Snap to Voxel Centers
+option.VOXEL_SNAP_GRID.comment=Sample at cell centers instead of trilinear. On: blocky. Off: smoother.
+value.VOXEL_SNAP_GRID.0=Off
+value.VOXEL_SNAP_GRID.1=On
+
+option.VOXEL_SHADOW_ENABLED=Voxel Light Shadows
+option.VOXEL_SHADOW_ENABLED.comment=On: 3D DDA occlusion and stained-glass tint for colored block light.
+value.VOXEL_SHADOW_ENABLED.0=Off
+value.VOXEL_SHADOW_ENABLED.1=On
+option.VOXEL_SHADOW_STRENGTH=Voxel Shadow Strength
+option.VOXEL_SHADOW_STRENGTH.comment=Higher makes pillar shadows harder. Back faces keep bounce light and do not go fully black.
+option.VOXEL_SHADOW_SOFTNESS=Voxel Shadow Softness
+option.VOXEL_SHADOW_SOFTNESS.comment=Block-light flame radius. 0 is a single hard ray. Higher softens pillar edges with a fixed 4-tap, flicker-free tetrahedron.
+option.VOXEL_SHADOW_PIXEL_LOCK=Voxel Shadow Pixel-Lock
+option.VOXEL_SHADOW_PIXEL_LOCK.comment=Terrain only. Snaps the DDA origin to the same pixel grid as sun shadows.
+value.VOXEL_SHADOW_PIXEL_LOCK.0=Off
+value.VOXEL_SHADOW_PIXEL_LOCK.1=On
+
+option.AUTO_NORMAL_ENABLED=Auto Normals
+option.AUTO_NORMAL_ENABLED.comment=On: build pixel-bevel normals from the albedo atlas. Shadows and voxel DDA still use the geometric normal.
+value.AUTO_NORMAL_ENABLED.0=Off
+value.AUTO_NORMAL_ENABLED.1=On
+option.AUTO_NORMAL_STYLE=Normal Style
+option.AUTO_NORMAL_STYLE.comment=Pixel-Locked (16x16): snap to texel centers and step a full texel. Sub-Pixel Bevel: no snap, 0.35-texel offsets for finer edges.
+value.AUTO_NORMAL_STYLE.0=Pixel-Locked (16x16)
+value.AUTO_NORMAL_STYLE.1=Sub-Pixel Bevel
+option.AUTO_NORMAL_STRENGTH=Normal Strength
+option.AUTO_NORMAL_STRENGTH.comment=How strong the carved bevels are. Higher makes grout and wood grain more dimensional.
+option.AUTO_CAVITY_STRENGTH=Micro-Cavity AO
+option.AUTO_CAVITY_STRENGTH.comment=Darkens only pixels below their neighbors. Raised texels are not brightened. 0 disables.
+option.AUTO_SPECULAR_STRENGTH=Auto Specular
+option.AUTO_SPECULAR_STRENGTH.comment=Restrained GGX highlights. Dirt and grass stay matte. Rain wets non-foliage in open sky. 0 disables.
+
+option.TEX_VAR_ENABLED=Natural Texture Variation
+option.TEX_VAR_ENABLED.comment=On: 8-way random rotate/flip on dirt, stone, grass tops, and similar natural cubes. Planks, bricks, and other built blocks stay aligned.
+value.TEX_VAR_ENABLED.0=Off
+value.TEX_VAR_ENABLED.1=On
+option.TEX_VAR_SHIFT=Pixel Wrap Shift
+option.TEX_VAR_SHIFT.comment=On: after rotation, wrap-shift on a 16-pixel integer grid. Off: rotate and flip only.
+value.TEX_VAR_SHIFT.0=Off
+value.TEX_VAR_SHIFT.1=On
+option.TEX_VAR_MACRO=Macro Terrain Shade
+option.TEX_VAR_MACRO.comment=Low-frequency world-space brightness ripple on large grass and stone faces. 0 disables.
+
+option.WATER_CAUSTICS_ENABLED=Underwater Caustics
+option.WATER_CAUSTICS_ENABLED.comment=On: pixel-grid caustic ripples on submerged surfaces. Gated by sun shadows.
+value.WATER_CAUSTICS_ENABLED.0=Off
+value.WATER_CAUSTICS_ENABLED.1=On
+option.WATER_CAUSTICS_STRENGTH=Caustic Strength
+option.WATER_CAUSTICS_STRENGTH.comment=Brightness of the seafloor ripple pattern.
+
+option.SSCS_ENABLED=Screen-Space Contact Shadows
+option.SSCS_ENABLED.comment=On: cheap 8-step contact shadows under grass, fences, and small props.
+value.SSCS_ENABLED.0=Off
+value.SSCS_ENABLED.1=On
+option.SSCS_STRENGTH=Contact Shadow Strength
+option.SSCS_STRENGTH.comment=How dark the grounded contact shadow is. Only applies within about 38 blocks.
+
+option.ATMO_FOG_ENABLED=Atmospheric Haze
+option.ATMO_FOG_ENABLED.comment=On: light aerial perspective in mid range. Underwater, blindness, and darkness are unchanged. Clouds skip this layer.
+value.ATMO_FOG_ENABLED.0=Off
+value.ATMO_FOG_ENABLED.1=On
+option.ATMO_FOG_DENSITY=Haze Density
+option.ATMO_FOG_DENSITY.comment=Exponential falloff scale. Higher values haze distant hills sooner.
+option.ATMO_FOG_START=Haze Start Distance
+option.ATMO_FOG_START.comment=Distance in blocks where atmospheric haze begins.
+option.ATMO_FOG_MAX=Haze Max Opacity
+option.ATMO_FOG_MAX.comment=Cap on the first haze layer so it never becomes a white wall. Rain raises this slightly.
+
+option.AA_MODE=Anti-Aliasing
+option.AA_MODE.comment=Off: native. FXAA: geometry-edge only, no temporal blur. TAA: temporal. TAA+CAS: TAA then local min/max CAS.
+value.AA_MODE.0=Off
+value.AA_MODE.1=FXAA (edges)
+value.AA_MODE.2=TAA
+value.AA_MODE.3=TAA + CAS
+option.TAA_SHARPEN=CAS Sharpen
+option.TAA_SHARPEN.comment=TAA+CAS only. Restores TAA softness; result is clamped to neighbor min/max so it cannot invent halo edges.
+option.TAA_BLEND_MIN=TAA Still Blend
+option.TAA_BLEND_MIN.comment=Current-frame weight when still. Lower is more stable; higher tracks motion with less ghosting.

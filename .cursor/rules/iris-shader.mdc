@@ -1,0 +1,49 @@
+---
+description: Iris 光影开发铁律（平台、include、宏选项、缓冲声明、阶段边界）
+globs: shaders/**/*,scripts/**/*,docs/**/*
+alwaysApply: true
+---
+
+# Iris 光影开发铁律
+
+本仓库只做 **Minecraft Java 版 Iris Shaders** 光影包。后续所有 AI 生成代码必须遵守以下约束。
+
+## 目标平台
+
+- 固定为 **Iris Shaders + OpenGL 4.3+**。
+- 着色器入口一律 `#version 430 compatibility`（沿用 Iris 传统矩阵 / 顶点属性，同时允许后续 Compute Shader 与 Image Load/Store）。
+- **禁止**已废弃的 OptiFine 专属 Hack、未文档化的 OptiFine 行为依赖、以及 `#version xxx core` + `vaPosition` 作为唯一路径。
+- **禁止**用 `texture` 作为 sampler 名（GLSL 保留字）。主纹理只用 `gtexture`。
+- 片段输出用 `/* RENDERTARGETS: ... */` + `layout(location = N)`，不要新写 `DRAWBUFFERS`。
+
+## Include
+
+- 一律使用 Iris **绝对路径**：`#include "/lib/..."`、`#include "/program/..."`（相对 `shaders/` 根）。
+- 根目录 `.vsh` / `.fsh` 只做 `#version` + 宏/config + `#include "/program/..."`，不要在入口堆逻辑。
+- 公共头必须有 include guard（`LIB_...`），避免重复包含与宏/uniform 重定义。
+- 新增头文件放进对应模块：`lib/common/`、`lib/lighting/`、`lib/shadow/`、`lib/voxel/`。
+
+## 可调参数
+
+- 所有玩家可调参数必须是 Iris 能扫描到的标准 `#define`（或带值列表的 `const`），并写在 **`shaders/lib/common/settings.glsl`** 或 **`shaders/lib/common/buffers.glsl`**，禁止在各个 `.fsh` 里各写一份。
+- 同一选项在全包中必须**字面量一致**。
+- 改选项时同步三处：定义处、`shaders/shaders.properties` 的 `screen` / `sliders`、`shaders/lang/en_US.lang` 与 `shaders/lang/zh_CN.lang`。
+- 布尔选项至少出现一次 `#ifdef` / `#ifndef`；数值选项用 `#if OPTION == ...`。
+
+## 缓冲格式（强制集中）
+
+- 凡改动 `colortex` / `shadowtex` / `customImages` 的格式、尺寸、清空、或 `image.*` 声明：
+  - 缓冲格式与 Shadow Map 常量只写在 **`shaders/lib/common/buffers.glsl`**。
+  - `colortexNFormat` 必须是块注释（`/* const int colortex0Format = RGBA8; */`），`RGBA8` 不是合法 GLSL 标识符。
+  - `image.<name> = ...` 只写在 **`shaders/shaders.properties`**。
+- **禁止**把 `colortexNFormat` 散落在各个 `.fsh`。
+- `shaders.properties` / `block.properties`：无 BOM、注释纯 ASCII，禁止 `#` 后直接跟数字（Iris JCPP 会当成 `#line`）。
+
+## 阶段边界
+
+- **严格按当前阶段任务施工**。未要求的后处理一律不准加：Bloom、色差、暗角、强色调映射、体积云、PBR。
+- 已落地：体素 Floodfill 彩色方块光、地形 Pixel-Lock 太阳/月亮阴影、彩色玻璃投影、水下菲涅尔/斯涅尔窗与水底焦散。不要改 `shadow.vsh` 体素坐标计算；畸变只作用于最终 `gl_Position` 且必须在体素写入之后。不要开启 `shadowHardwareFiltering`。Pixel-Lock 仅 `IS_TERRAIN`（水体波纹用 `WATER_PIXEL_LOCK`）。水面效果仅 `block.152`。
+- 正向合成：gbuffer 采样 `gtexture` / 体素方块光 / 像素阴影天光 / `gl_Color`，`composite`/`final` 把 `colortex0` 送到屏幕。
+- `separateAo = true` 时，地形 AO 在 `gl_Color.a`，**不要**把它当透明度乘进 alpha。
+- 需要「项目读不到某文件」时，按仓库铁律 **Move-Item 到 `已删除文件/`**，禁止真实删除。
+---

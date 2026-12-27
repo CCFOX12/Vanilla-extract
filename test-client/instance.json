@@ -1,0 +1,33 @@
+{
+  "minecraft": "1.21.11",
+  "fabricLoader": "0.20.1",
+  "javaRuntime": "java-runtime-delta",
+  "username": "irisPJ",
+  "xmx": "4G",
+  "mods": [
+    {
+      "id": "sodium",
+      "filename": "sodium-fabric-0.8.12+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/NFkjnzWE/sodium-fabric-0.8.12%2Bmc1.21.11.jar",
+      "sha1": "4d80592bef36674e7469ae2737a7704b826289ae"
+    },
+    {
+      "id": "iris",
+      "filename": "iris-fabric-1.10.8+mc1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/ka9PDlsN/iris-fabric-1.10.8%2Bmc1.21.11.jar",
+      "sha1": "acfbe6d065b6c35d85c14da04d35e073363f3acf"
+    },
+    {
+      "id": "fabric-api",
+      "filename": "fabric-api-0.141.7+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/aBAd8A8F/fabric-api-0.141.7%2B1.21.11.jar",
+      "sha1": "e5805026aba354802b6117cc69ec483650909a73"
+    },
+    {
+      "id": "voxy",
+      "filename": "voxy-0.2.16-beta+1.21.11.jar",
+      "url": "https://cdn.modrinth.com/data/fxxUqruK/versions/H3w2nVdU/voxy-0.2.16-beta%2B1.21.11.jar",
+      "sha1": "280a55279e0860d29146d908cd8a0246a12e2537"
+    }
+  ]
+}

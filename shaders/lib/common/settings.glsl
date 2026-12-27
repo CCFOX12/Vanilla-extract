@@ -1,0 +1,41 @@
+#ifndef LIB_COMMON_SETTINGS
+#define LIB_COMMON_SETTINGS
+
+// Unique source for Iris-scanned #define options. Keep identical if ever copied.
+// [0] Off  [1] shadowtex0  [2] lightmap UV  [3] voxel light  [4] voxel occupancy  [5] sun shadow  [6] auto normal  [7] voxel shadow
+#define DEBUG_VIEW 0 // [0 1 2 3 4 5 6 7]
+#define VOXEL_LIGHT_DECAY 0.88 // [0.82 0.85 0.88 0.91]
+#define VOXEL_EMIT_BOOST 1.5 // [1.0 1.5 2.0 2.5]
+#define VOXEL_SNAP_GRID 0 // [0 1]
+#define SHADOW_ENABLED 1 // [0 1]
+#define SHADOW_PIXEL_RES 32 // [0 16 32 64]
+#define SHADOW_DISTORT_BIAS 0.85 // [0.75 0.80 0.85 0.90]
+#define SHADOW_STRENGTH 0.36 // [0.18 0.25 0.32 0.36 0.45 0.58]
+#define SHADOW_GRAY_LIFT 0.04 // [0.00 0.04 0.10 0.18 0.26]
+#define SHADOW_SOFTNESS 1.0 // [0.0 0.5 0.75 1.0 1.35 1.75 2.2]
+#define SHADOW_PENUMBRA_STEPS 3 // [0 2 3 4 6]
+#define VOXEL_SHADOW_ENABLED 1 // [0 1]
+#define VOXEL_SHADOW_STRENGTH 0.30 // [0.15 0.22 0.30 0.40 0.52]
+#define VOXEL_SHADOW_SOFTNESS 0.11 // [0.00 0.06 0.11 0.16 0.24]
+#define VOXEL_SHADOW_PIXEL_LOCK 1 // [0 1]
+#define WATER_CAUSTICS_ENABLED 1 // [0 1]
+#define WATER_CAUSTICS_STRENGTH 0.65 // [0.25 0.45 0.65 0.90 1.20]
+#define SSCS_ENABLED 1 // [0 1]
+#define SSCS_STRENGTH 0.45 // [0.20 0.35 0.45 0.65 0.85]
+#define AUTO_NORMAL_ENABLED 1 // [0 1]
+#define AUTO_NORMAL_STYLE 0 // [0 1]
+#define AUTO_NORMAL_STRENGTH 1.00 // [0.25 0.50 0.75 1.00 1.25 1.50 2.00]
+#define AUTO_CAVITY_STRENGTH 0.25 // [0.00 0.15 0.25 0.40 0.60]
+#define AUTO_SPECULAR_STRENGTH 0.30 // [0.00 0.15 0.30 0.50 0.75]
+#define TEX_VAR_ENABLED 1 // [0 1]
+#define TEX_VAR_SHIFT 1 // [0 1]
+#define TEX_VAR_MACRO 0.45 // [0.00 0.25 0.45 0.70 1.00]
+#define ATMO_FOG_ENABLED 1 // [0 1]
+#define ATMO_FOG_DENSITY 1.00 // [0.25 0.50 0.75 1.00 1.35 1.75 2.20]
+#define ATMO_FOG_START 40.0 // [16.0 24.0 32.0 40.0 56.0 72.0]
+#define ATMO_FOG_MAX 0.28 // [0.12 0.20 0.28 0.36 0.45 0.55]
+#define AA_MODE 3 // [0 1 2 3]
+#define TAA_SHARPEN 0.42 // [0.00 0.20 0.32 0.42 0.55 0.75]
+#define TAA_BLEND_MIN 0.20 // [0.10 0.14 0.20 0.28 0.36]
+
+#endif

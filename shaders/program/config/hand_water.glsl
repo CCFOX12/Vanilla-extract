@@ -1,0 +1,11 @@
+#ifndef PROGRAM_CONFIG_HAND_WATER
+#define PROGRAM_CONFIG_HAND_WATER
+
+#define USE_TEXTURE
+#define USE_LIGHTMAP
+#define USE_FOG
+#define USE_VOXEL_LIGHT
+#define IS_HAND
+#define IS_HAND_WATER
+
+#endif

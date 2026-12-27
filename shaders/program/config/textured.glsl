@@ -1,0 +1,8 @@
+#ifndef PROGRAM_CONFIG_TEXTURED
+#define PROGRAM_CONFIG_TEXTURED
+
+#define USE_TEXTURE
+#define USE_FOG
+#define ALPHA_TEST
+
+#endif

@@ -1,0 +1,13 @@
+#ifndef PROGRAM_CONFIG_TERRAIN
+#define PROGRAM_CONFIG_TERRAIN
+
+#define USE_TEXTURE
+#define USE_LIGHTMAP
+#define USE_FOG
+#define SEPARATE_AO
+#define ALPHA_TEST
+#define IS_TERRAIN
+#define USE_VOXEL_LIGHT
+#define DEFERRED_GBUFFER_WRITE
+
+#endif

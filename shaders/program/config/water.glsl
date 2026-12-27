@@ -1,0 +1,10 @@
+#ifndef PROGRAM_CONFIG_WATER
+#define PROGRAM_CONFIG_WATER
+
+#define USE_TEXTURE
+#define USE_LIGHTMAP
+#define USE_FOG
+#define USE_VOXEL_LIGHT
+#define IS_WATER
+
+#endif

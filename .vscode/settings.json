@@ -1,0 +1,27 @@
+{
+  "debug.openDebug": "neverOpen",
+  "files.exclude": {
+    "test-client/.venv": true,
+    "test-client/assets": true,
+    "test-client/libraries": true,
+    "test-client/runtime": true
+  },
+  "files.watcherExclude": {
+    "**/test-client/.venv/**": true,
+    "**/test-client/assets/**": true,
+    "**/test-client/libraries/**": true,
+    "**/test-client/versions/**": true,
+    "**/test-client/runtime/**": true,
+    "**/test-client/logs/**": true,
+    "**/test-client/crash-reports/**": true,
+    "**/test-client/natives/**": true
+  },
+  "search.exclude": {
+    "**/test-client/.venv/**": true,
+    "**/test-client/assets/**": true,
+    "**/test-client/libraries/**": true,
+    "**/test-client/versions/**": true,
+    "**/test-client/runtime/**": true,
+    "**/test-client/logs/**": true
+  }
+}

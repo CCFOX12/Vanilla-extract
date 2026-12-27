@@ -1,0 +1,50 @@
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# Editors
+.idea/
+*.iml
+*.swp
+*~
+
+# Logs / local noise
+*.log
+crash-reports/
+__pycache__/
+*.pyc
+
+# Recycle bin used by workspace no-real-delete rule
+已删除文件/
+
+# Workspace test client (downloaded game, JVM, mods, worlds)
+test-client/.venv/
+test-client/assets/
+test-client/libraries/
+test-client/versions/
+test-client/runtime/
+test-client/natives/
+test-client/logs/
+test-client/crash-reports/
+test-client/saves/
+test-client/mods/*.jar
+test-client/mods/*.part
+test-client/shaderpacks/
+test-client/config/
+test-client/data/
+test-client/resourcepacks/
+test-client/screenshots/
+test-client/usercache.json
+test-client/usernamecache.json
+test-client/*.log
+test-client/options.txt
+test-client/optionsof.txt
+test-client/hotbar.nbt
+test-client/command_history.txt
+test-client/realms_persistence.json
+test-client/webcache*/
+test-client/staging/
+test-client/downloads/
+test-client/.fabric/
