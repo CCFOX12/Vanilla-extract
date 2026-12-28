@@ -17,17 +17,13 @@ float calcAlbedoHeight(vec3 srgbColor) {
     return dot(max(srgbColor, vec3(0.0)), vec3(0.299, 0.587, 0.114));
 }
 
-vec2 resolveAtlasSampleUV(vec2 sampleUV, vec2 midUV, vec2 halfSize, vec2 texelSize, bool hasBounds, bool wrapSprite) {
+vec2 clampPrecomputedAtlasUV(vec2 sampleUV, vec2 spriteMin, vec2 spriteSize, vec2 invSpriteSize, vec2 minSafe, vec2 maxSafe, vec2 midUV, bool hasBounds, bool wrapSprite) {
     if (!hasBounds) {
         return clamp(sampleUV, vec2(0.0), vec2(1.0));
     }
-    vec2 spriteMin = midUV - halfSize;
-    vec2 spriteSize = halfSize * 2.0;
-    vec2 minSafe = spriteMin + texelSize * 0.5;
-    vec2 maxSafe = spriteMin + spriteSize - texelSize * 0.5;
     vec2 uvOut = sampleUV;
     if (wrapSprite && spriteSize.x > 1e-6 && spriteSize.y > 1e-6) {
-        vec2 local = fract((sampleUV - spriteMin) / spriteSize);
+        vec2 local = fract((sampleUV - spriteMin) * invSpriteSize);
         uvOut = spriteMin + local * spriteSize;
     }
     if (minSafe.x < maxSafe.x) {
@@ -95,13 +91,22 @@ void generateAutoSurface(
 #if AUTO_NORMAL_ENABLED == 0
     return;
 #else
-    float distFade = 1.0 - smoothstep(22.0, 56.0, length(playerPos));
-    if (distFade <= 0.001 || strengthScale <= 0.001) {
+    if (strengthScale <= 0.001) {
         return;
     }
+    float dist2 = dot(playerPos, playerPos);
+    if (dist2 >= 1600.0) {
+        return;
+    }
+    float distFade = 1.0 - smoothstep(18.0, 40.0, sqrt(dist2));
 
     vec2 texSize = max(vec2(textureSize(gtexture, 0)), vec2(1.0));
     vec2 texelSize = 1.0 / texSize;
+    vec2 spriteMin = midUV - spriteHalf;
+    vec2 spriteSize = spriteHalf * 2.0;
+    vec2 invSpriteSize = 1.0 / max(spriteSize, vec2(1.0e-6));
+    vec2 minSafe = spriteMin + texelSize * 0.5;
+    vec2 maxSafe = spriteMin + spriteSize - texelSize * 0.5;
 
     float dHdu;
     float dHdv;
@@ -111,11 +116,11 @@ void generateAutoSurface(
     float lowContrastBoost;
 #if AUTO_NORMAL_STYLE == 1
     vec2 offset = texelSize * 0.35;
-    vec2 uvC = resolveAtlasSampleUV(uv, midUV, spriteHalf, texelSize, hasBounds, wrapSprite);
-    vec2 uvL = resolveAtlasSampleUV(uv - vec2(offset.x, 0.0), midUV, spriteHalf, texelSize, hasBounds, wrapSprite);
-    vec2 uvR = resolveAtlasSampleUV(uv + vec2(offset.x, 0.0), midUV, spriteHalf, texelSize, hasBounds, wrapSprite);
-    vec2 uvU = resolveAtlasSampleUV(uv - vec2(0.0, offset.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite);
-    vec2 uvD = resolveAtlasSampleUV(uv + vec2(0.0, offset.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite);
+    vec2 uvC = clampPrecomputedAtlasUV(uv, spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite);
+    vec2 uvL = clampPrecomputedAtlasUV(uv - vec2(offset.x, 0.0), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite);
+    vec2 uvR = clampPrecomputedAtlasUV(uv + vec2(offset.x, 0.0), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite);
+    vec2 uvU = clampPrecomputedAtlasUV(uv - vec2(0.0, offset.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite);
+    vec2 uvD = clampPrecomputedAtlasUV(uv + vec2(0.0, offset.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite);
     hC = calcAlbedoHeight(textureLod(gtexture, uvC, 0.0).rgb);
     float hL = calcAlbedoHeight(textureLod(gtexture, uvL, 0.0).rgb);
     float hR = calcAlbedoHeight(textureLod(gtexture, uvR, 0.0).rgb);
@@ -129,15 +134,15 @@ void generateAutoSurface(
 #else
     vec2 baseUV = (floor(uv * texSize) + vec2(0.5)) * texelSize;
     vec2 o = texelSize;
-    float hTL = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2(-o.x, -o.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    float hT  = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2( 0.0, -o.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    float hTR = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2( o.x, -o.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    float hL  = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2(-o.x,  0.0), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    hC        = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV, midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    float hR  = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2( o.x,  0.0), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    float hBL = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2(-o.x,  o.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    float hB  = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2( 0.0,  o.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
-    float hBR = calcAlbedoHeight(textureLod(gtexture, resolveAtlasSampleUV(baseUV + vec2( o.x,  o.y), midUV, spriteHalf, texelSize, hasBounds, wrapSprite), 0.0).rgb);
+    float hTL = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2(-o.x, -o.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    float hT  = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2( 0.0, -o.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    float hTR = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2( o.x, -o.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    float hL  = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2(-o.x,  0.0), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    hC        = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV, spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    float hR  = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2( o.x,  0.0), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    float hBL = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2(-o.x,  o.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    float hB  = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2( 0.0,  o.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
+    float hBR = calcAlbedoHeight(textureLod(gtexture, clampPrecomputedAtlasUV(baseUV + vec2( o.x,  o.y), spriteMin, spriteSize, invSpriteSize, minSafe, maxSafe, midUV, hasBounds, wrapSprite), 0.0).rgb);
 
     float gx = (hTR + 2.0 * hR + hBR) - (hTL + 2.0 * hL + hBL);
     float gy = (hBL + 2.0 * hB + hBR) - (hTL + 2.0 * hT + hTR);

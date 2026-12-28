@@ -14,9 +14,15 @@ uniform vec3 cameraPosition;
 uniform usampler3D voxelSampler;
 #endif
 
-vec3 softCompressVoxelLight(vec3 light) {
-    float luma = dot(light, vec3(0.2126, 0.7152, 0.0722));
-    return light * ((luma / (1.0 + luma * 0.45)) / max(luma, 1.0e-5));
+float computeVoxelEdgeFade(vec3 playerPos, vec3 geoNormal) {
+    vec3 biasedPos = playerPosToVoxelPos(playerPos, cameraPosition) + geoNormal * 0.52;
+    vec3 fromMin = biasedPos;
+    vec3 fromMax = vec3(float(VOXEL_SIZE)) - biasedPos;
+    float edgeDist = min(
+        min(min(fromMin.x, fromMin.y), fromMin.z),
+        min(min(fromMax.x, fromMax.y), fromMax.z)
+    );
+    return smoothstep(2.0, 12.0, edgeDist);
 }
 
 bool isVoxelAirCell(ivec3 c) {
@@ -121,14 +127,7 @@ vec4 sampleVoxelColoredLight(vec3 playerPos, vec3 geoNormal) {
         + (uSpline.w * vSpline.w) * s11;
 #endif
 
-    vec3 fromMin = biasedPos;
-    vec3 fromMax = vec3(float(VOXEL_SIZE)) - biasedPos;
-    float edgeDist = min(
-        min(min(fromMin.x, fromMin.y), fromMin.z),
-        min(min(fromMax.x, fromMax.y), fromMax.z)
-    );
-    float edgeFade = smoothstep(2.0, 12.0, edgeDist);
-    return vec4(rgb, edgeFade);
+    return vec4(rgb, computeVoxelEdgeFade(playerPos, geoNormal));
 }
 
 #endif

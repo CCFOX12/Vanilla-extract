@@ -13,20 +13,11 @@ vec3 ssSafeNormalize(vec3 v) {
     return (len2 > 1.0e-8) ? (v * inversesqrt(len2)) : vec3(0.0, 0.0, -1.0);
 }
 
-bool projectViewToUV(vec3 viewPos, mat4 projMat, out vec2 uv, out float ndcZ) {
-    vec4 clip = projMat * vec4(viewPos, 1.0);
-    if (clip.w <= 1.0e-4) {
-        return false;
-    }
-    vec3 ndc = clip.xyz / clip.w;
-    uv = ndc.xy * 0.5 + 0.5;
-    ndcZ = ndc.z;
-    return uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0 && viewPos.z < 0.0;
-}
-
 float linearViewZ(float depth, mat4 projInvMat) {
-    vec4 v = projInvMat * vec4(0.0, 0.0, depth * 2.0 - 1.0, 1.0);
-    return -(v.z / max(v.w, 1.0e-5));
+    float ndcZ = depth * 2.0 - 1.0;
+    float vz = projInvMat[2].z * ndcZ + projInvMat[3].z;
+    float vw = projInvMat[2].w * ndcZ + projInvMat[3].w;
+    return -(vz / max(vw, 1.0e-5));
 }
 
 float computeScreenSpaceContactShadow(
@@ -55,24 +46,30 @@ float computeScreenSpaceContactShadow(
     float phase = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
     float thickness = 0.28 + dist * 0.012;
     float distFade = 1.0 - smoothstep(28.0, 38.0, dist);
-    vec2 uv0;
-    float z0;
-    if (!projectViewToUV(viewPos, projMat, uv0, z0)) {
+    vec4 clipStart = projMat * vec4(viewPos, 1.0);
+    if (clipStart.w <= 1.0e-4 || viewPos.z >= 0.0) {
         return 1.0;
     }
+    vec2 uv0 = (clipStart.xy / clipStart.w) * 0.5 + 0.5;
+    if (uv0.x <= 0.0 || uv0.x >= 1.0 || uv0.y <= 0.0 || uv0.y >= 1.0) {
+        return 1.0;
+    }
+    vec4 clipDir = projMat * vec4(L, 0.0);
     float edgeFade = smoothstep(0.0, 0.06, min(min(uv0.x, uv0.y), min(1.0 - uv0.x, 1.0 - uv0.y)));
     int steps = (frameCounter >= -1) ? 8 : 8;
     float occ = 0.0;
     for (int i = 1; i <= steps; i++) {
         float t = 0.06 + (float(i) - 0.5 * phase) / 8.0 * marchLen;
-        vec3 rayPos = viewPos + L * t;
-        vec2 uv;
-        float ndcZ;
-        if (!projectViewToUV(rayPos, projMat, uv, ndcZ)) {
+        vec4 clip = clipStart + clipDir * t;
+        float rayZ = -(viewPos.z + L.z * t);
+        if (clip.w <= 1.0e-4 || rayZ <= 0.0) {
+            continue;
+        }
+        vec2 uv = (clip.xy / clip.w) * 0.5 + 0.5;
+        if (uv.x <= 0.0 || uv.x >= 1.0 || uv.y <= 0.0 || uv.y >= 1.0) {
             continue;
         }
         float sampleZ = linearViewZ(texture(depthTex, uv + jitterUV).r, projInvMat);
-        float rayZ = -rayPos.z;
         float deltaZ = rayZ - sampleZ;
         if (deltaZ > 0.025 + t * 0.03 && deltaZ < thickness) {
             occ = 1.0;

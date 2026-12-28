@@ -29,6 +29,13 @@ vec3 signedInvRayDir(vec3 d) {
     return sgn / max(abs(d), vec3(1.0e-6));
 }
 
+vec3 tetraJitterDir(int idx) {
+    float sx = ((idx & 1) == 0) ? 0.57735027 : -0.57735027;
+    float sy = ((idx & 2) == 0) ? 0.57735027 : -0.57735027;
+    float sz = (((idx & 1) == ((idx >> 1) & 1)) ? 0.57735027 : -0.57735027);
+    return vec3(sx, sy, sz);
+}
+
 #ifndef VOXEL_SHADOW_SIMPLE
 float porousCellHash(vec3 p) {
     p = floor(p);
@@ -131,7 +138,6 @@ VoxelRayResult traceVoxelRay(vec3 rayOrigin, vec3 targetVox, bool cheapPorous) {
     ivec3 targetCell = ivec3(floor(targetVox));
     ivec3 rayStep = ivec3(sign(rayDir));
     vec3 absInvDir = 1.0 / max(abs(rayDir), vec3(1.0e-6));
-    vec3 invDir = signedInvRayDir(rayDir);
     vec3 tDelta = absInvDir;
     vec3 voxelOrigin = floor(rayOrigin);
     vec3 tMax;
@@ -141,6 +147,10 @@ VoxelRayResult traceVoxelRay(vec3 rayOrigin, vec3 targetVox, bool cheapPorous) {
     float tEnter = 0.0;
     ivec3 diffCell = abs(targetCell - cell);
     int maxSteps = clamp(diffCell.x + diffCell.y + diffCell.z + 2, 1, 42);
+#ifndef VOXEL_SHADOW_SIMPLE
+    bool hasInvDir = false;
+    vec3 invDir = vec3(0.0);
+#endif
     for (int i = 0; i < maxSteps; i++) {
         if (tEnter >= maxT || cell == targetCell || !isInsideVoxelBounds(cell)) break;
         float tExit = min(tMax.x, min(tMax.y, tMax.z));
@@ -157,6 +167,10 @@ VoxelRayResult traceVoxelRay(vec3 rayOrigin, vec3 targetVox, bool cheapPorous) {
             if (cheapPorous) {
                 r.porousVis *= (hitMat == 51u) ? 0.72 : 0.85;
             } else {
+                if (!hasInvDir) {
+                    invDir = signedInvRayDir(rayDir);
+                    hasInvDir = true;
+                }
                 r.porousVis *= evalPorousCellVisibility(cell, hitMat, rayOrigin, rayDir, invDir, max(tEnter, 0.002), min(tExit, maxT));
             }
 #endif
@@ -172,38 +186,111 @@ VoxelRayResult traceVoxelRay(vec3 rayOrigin, vec3 targetVox, bool cheapPorous) {
     return r;
 }
 
-void accumulateTrackedCandidate(
+void accumulateTrackedCandidateScalar(
     ivec3 emitterCell,
     float weightedScore,
-    inout ivec3 candCells[3],
-    inout float candScores[3],
+    inout ivec3 c0,
+    inout float s0,
+    inout ivec3 c1,
+    inout float s1,
+    inout ivec3 c2,
+    inout float s2,
     inout int candCount
 ) {
     if (weightedScore <= 1.0e-5) {
         return;
     }
-    for (int k = 0; k < 3; k++) {
-        if (k < candCount && candCells[k] == emitterCell) {
-            candScores[k] += weightedScore;
-            return;
-        }
+    if (candCount > 0 && c0 == emitterCell) {
+        s0 += weightedScore;
+        return;
+    }
+    if (candCount > 1 && c1 == emitterCell) {
+        s1 += weightedScore;
+        return;
+    }
+    if (candCount > 2 && c2 == emitterCell) {
+        s2 += weightedScore;
+        return;
     }
     if (candCount < 3) {
-        candCells[candCount] = emitterCell;
-        candScores[candCount] = weightedScore;
+        if (candCount == 0) {
+            c0 = emitterCell;
+            s0 = weightedScore;
+        } else if (candCount == 1) {
+            c1 = emitterCell;
+            s1 = weightedScore;
+        } else {
+            c2 = emitterCell;
+            s2 = weightedScore;
+        }
         candCount += 1;
         return;
     }
     int minIdx = 0;
-    if (candScores[1] < candScores[minIdx]) minIdx = 1;
-    if (candScores[2] < candScores[minIdx]) minIdx = 2;
-    if (weightedScore > candScores[minIdx]) {
-        candCells[minIdx] = emitterCell;
-        candScores[minIdx] = weightedScore;
+    float minS = s0;
+    if (s1 < minS) {
+        minIdx = 1;
+        minS = s1;
+    }
+    if (s2 < minS) {
+        minIdx = 2;
+        minS = s2;
+    }
+    if (weightedScore > minS) {
+        if (minIdx == 0) {
+            c0 = emitterCell;
+            s0 = weightedScore;
+        } else if (minIdx == 1) {
+            c1 = emitterCell;
+            s1 = weightedScore;
+        } else {
+            c2 = emitterCell;
+            s2 = weightedScore;
+        }
     }
 }
 
-TrackedLightEval evalSingleTrackedLight(ivec3 targetCell, vec3 rayOrigin, vec3 geoNormal, bool isFoliage, int tapCount, bool cheapPorous) {
+void gatherAirCellCandidates(
+    ivec3 sc,
+    float w,
+    ivec3 centerCell,
+    bool centerBad,
+    inout float validWeight,
+    inout ivec3 c0,
+    inout float s0,
+    inout ivec3 c1,
+    inout float s1,
+    inout ivec3 c2,
+    inout float s2,
+    inout int candCount
+) {
+    if (w <= 1.0e-4 || !isInsideVoxelBounds(sc)) {
+        return;
+    }
+    if (sc != centerCell || centerBad) {
+        if ((texelFetch(voxelSampler, sc, 0).r & FLAG_OPAQUE) != 0u) {
+            return;
+        }
+    }
+    validWeight += w;
+    vec4 d0 = texelFetch(lightDirSamplerA, sc, 0);
+    if (d0.w < 0.001) {
+        return;
+    }
+    accumulateTrackedCandidateScalar(
+        sc + ivec3(round(d0.xyz)), d0.w * w,
+        c0, s0, c1, s1, c2, s2, candCount
+    );
+    vec4 d1 = texelFetch(lightDir2SamplerA, sc, 0);
+    if (d1.w >= 0.001) {
+        accumulateTrackedCandidateScalar(
+            sc + ivec3(round(d1.xyz)), d1.w * w,
+            c0, s0, c1, s1, c2, s2, candCount
+        );
+    }
+}
+
+TrackedLightEval evalSingleTrackedLight(ivec3 targetCell, vec3 rayOrigin, vec3 geoNormal, bool isFoliage, int tapCount, bool useTemporalJitter, bool cheapPorous) {
     TrackedLightEval e;
     e.vis = 0.0; e.toLightDir = vec3(0.0); e.emitCol = vec3(1.0); e.facing = 0.0;
     vec3 targetVox = vec3(targetCell) + vec3(0.5);
@@ -226,20 +313,21 @@ TrackedLightEval evalSingleTrackedLight(ivec3 targetCell, vec3 rayOrigin, vec3 g
         e.vis = mix(e.vis, 1.0, smoothstep(4.5, 13.5, dist) * 0.45);
         return e;
     }
-    const vec3 jitter4[4] = vec3[4](
-        vec3( 0.57735027,  0.57735027,  0.57735027),
-        vec3( 0.57735027, -0.57735027, -0.57735027),
-        vec3(-0.57735027,  0.57735027, -0.57735027),
-        vec3(-0.57735027, -0.57735027,  0.57735027)
-    );
-    float visAcc = 0.0;
     float softness = float(VOXEL_SHADOW_SOFTNESS);
-    for (int k = 0; k < tapCount; k++) {
-        vec3 tgt = (tapCount == 1) ? targetVox : (targetVox + jitter4[k] * softness);
-        VoxelRayResult one = traceVoxelRay(rayOrigin, tgt, cheapPorous);
-        visAcc += one.geomVis * one.porousVis;
+    float rayVis;
+    if (useTemporalJitter) {
+        int jIdx = ((int(gl_FragCoord.x) & 1) | ((int(gl_FragCoord.y) & 1) << 1)) ^ (frameCounter & 3);
+        VoxelRayResult one = traceVoxelRay(rayOrigin, targetVox + tetraJitterDir(jIdx) * softness, cheapPorous);
+        rayVis = one.geomVis * one.porousVis;
+    } else {
+        float visAcc = 0.0;
+        for (int k = 0; k < tapCount; k++) {
+            vec3 tgt = (tapCount == 1) ? targetVox : (targetVox + tetraJitterDir(k) * softness);
+            VoxelRayResult one = traceVoxelRay(rayOrigin, tgt, cheapPorous);
+            visAcc += one.geomVis * one.porousVis;
+        }
+        rayVis = visAcc / float(tapCount);
     }
-    float rayVis = visAcc / float(tapCount);
     float backBlend = isFoliage ? 1.0 : smoothstep(-0.04, 0.10, ndl);
     e.vis = mix(0.65, rayVis, backBlend);
     e.facing = isFoliage
@@ -297,53 +385,36 @@ vec3 modulateVoxelBlockLight(vec3 blockLight, vec3 playerPos, vec3 geoNormal, bo
         tv = fv - floor(fv);
     }
 
-    ivec3 sampleCells[4] = ivec3[4](
-        baseCell,
-        baseCell + axisU,
-        baseCell + axisV,
-        baseCell + axisU + axisV
-    );
-    float sampleW[4] = float[4](
-        (1.0 - tu) * (1.0 - tv),
-        tu * (1.0 - tv),
-        (1.0 - tu) * tv,
-        tu * tv
-    );
-
-    ivec3 candCells[3];
-    float candScores[3];
-    candCells[0] = ivec3(0); candCells[1] = ivec3(0); candCells[2] = ivec3(0);
-    candScores[0] = 0.0; candScores[1] = 0.0; candScores[2] = 0.0;
+    ivec3 c0 = ivec3(0);
+    ivec3 c1 = ivec3(0);
+    ivec3 c2 = ivec3(0);
+    float s0 = 0.0;
+    float s1 = 0.0;
+    float s2 = 0.0;
     int candCount = 0;
     float validWeight = 0.0;
 
-    for (int c = 0; c < 4; c++) {
-        float w = sampleW[c];
-        if (w <= 1.0e-4) continue;
-        ivec3 sc = sampleCells[c];
-        if (!isInsideVoxelBounds(sc)) continue;
-        if ((texelFetch(voxelSampler, sc, 0).r & FLAG_OPAQUE) != 0u) continue;
-        validWeight += w;
-        vec4 d0 = texelFetch(lightDirSamplerA, sc, 0);
-        if (d0.w >= 0.001) {
-            accumulateTrackedCandidate(sc + ivec3(round(d0.xyz)), d0.w * w, candCells, candScores, candCount);
-        }
-        vec4 d1 = texelFetch(lightDir2SamplerA, sc, 0);
-        if (d1.w >= 0.001) {
-            accumulateTrackedCandidate(sc + ivec3(round(d1.xyz)), d1.w * w, candCells, candScores, candCount);
-        }
-    }
+    gatherAirCellCandidates(baseCell, (1.0 - tu) * (1.0 - tv), centerCell, centerBad, validWeight, c0, s0, c1, s1, c2, s2, candCount);
+    gatherAirCellCandidates(baseCell + axisU, tu * (1.0 - tv), centerCell, centerBad, validWeight, c0, s0, c1, s1, c2, s2, candCount);
+    gatherAirCellCandidates(baseCell + axisV, (1.0 - tu) * tv, centerCell, centerBad, validWeight, c0, s0, c1, s1, c2, s2, candCount);
+    gatherAirCellCandidates(baseCell + axisU + axisV, tu * tv, centerCell, centerBad, validWeight, c0, s0, c1, s1, c2, s2, candCount);
 
     if (validWeight <= 1.0e-4 || candCount == 0) {
         return blockLight;
     }
     float invValidW = 1.0 / validWeight;
     float totalScore = 0.0;
-    for (int i = 0; i < 3; i++) {
-        if (i < candCount) {
-            candScores[i] *= invValidW;
-            totalScore += candScores[i];
-        }
+    if (candCount > 0) {
+        s0 *= invValidW;
+        totalScore += s0;
+    }
+    if (candCount > 1) {
+        s1 *= invValidW;
+        totalScore += s1;
+    }
+    if (candCount > 2) {
+        s2 *= invValidW;
+        totalScore += s2;
     }
     if (totalScore < 0.001) {
         return blockLight;
@@ -358,11 +429,23 @@ vec3 modulateVoxelBlockLight(vec3 blockLight, vec3 playerPos, vec3 geoNormal, bo
     vec3 rayOrigin = playerPosToVoxelPos(evalPos, cameraPosition) + geoNormal * 0.012;
     float dist = length(playerPos);
     bool cheapPorous = dist > 26.0 || !isTerrain;
+    int tapCount;
+    bool useTemporalJitter;
 #ifdef VOXEL_SHADOW_SIMPLE
-    int tapCount = 1;
+    tapCount = 1;
+    useTemporalJitter = false;
     cheapPorous = true;
 #else
-    int tapCount = (float(VOXEL_SHADOW_SOFTNESS) > 0.001 && dist <= 22.0 && isTerrain && frameCounter >= -1) ? 4 : 1;
+    if (float(VOXEL_SHADOW_SOFTNESS) <= 0.001 || dist > 22.0 || !isTerrain) {
+        tapCount = 1;
+        useTemporalJitter = false;
+    } else if (AA_MODE >= 2 && DEBUG_VIEW == 0) {
+        tapCount = 1;
+        useTemporalJitter = true;
+    } else {
+        tapCount = (frameCounter >= -1) ? 4 : 1;
+        useTemporalJitter = false;
+    }
 #endif
     vec3 rawSum = vec3(0.0);
     vec3 litSum = vec3(0.0);
@@ -370,9 +453,10 @@ vec3 modulateVoxelBlockLight(vec3 blockLight, vec3 playerPos, vec3 geoNormal, bo
     float bestDomW = 0.0;
     int lightCount = (frameCounter >= 0) ? candCount : min(candCount, 1);
     for (int li = 0; li < lightCount; li++) {
-        float sc = candScores[li];
+        ivec3 curCell = (li == 0) ? c0 : ((li == 1) ? c1 : c2);
+        float sc = (li == 0) ? s0 : ((li == 1) ? s1 : s2);
         if (sc < 0.0005) continue;
-        TrackedLightEval e = evalSingleTrackedLight(candCells[li], rayOrigin, geoNormal, isFoliage, tapCount, cheapPorous);
+        TrackedLightEval e = evalSingleTrackedLight(curCell, rayOrigin, geoNormal, isFoliage, tapCount, useTemporalJitter, cheapPorous);
         vec3 raw = e.emitCol * sc;
         rawSum += raw;
         litSum += raw * (e.vis * e.facing);

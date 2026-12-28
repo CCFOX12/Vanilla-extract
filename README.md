@@ -93,13 +93,16 @@ Voxy 测试实例：`section_render_distance=8`、`service_threads=2`。Iris 1.1
 
 - 不要改 `shadow.vsh` 的体素坐标计算；clip 畸变只作用于最终 `gl_Position`，且必须在体素写入**之后**。
 - 不要开 `shadowHardwareFiltering`。
-- 不要改 `prepare.csh` / `prepare1.csh` 的 7-image 绑定。不要把 DDA 改回 NVIDIA 会强制展开的嵌套循环。
+- 不要改 `prepare.csh`–`prepare3.csh` 的读写方向（A↔B ping-pong）。读侧是 `usampler3D`/`sampler3D` + `texelFetch`，写侧仍是 `writeonly image3D`；不要把读改回 `imageLoad`。不要把 DDA 改回 NVIDIA 会强制展开的嵌套循环。
+- **不要**给 `shadow.fsh` 加空 `/* DRAWBUFFERS: */`。Iris 1.10.8 能解析成 `drawBuffers.length==0`，但 `ShadowRenderTargets.createEmptyFramebuffer` 对尚未创建的 `shadowcolor0` 调 `get(0)` 会 NPE。片元只 `discard`、不写 `out` 即可。
 - Pixel-Lock 仅 `IS_TERRAIN`。不要恢复 `FLAG_TINTED` / `SHADOW_COLORED_GLASS`（染色玻璃光已否决）。
 - **永远不要改 `block.152` 水体识别**，也不要删焦散。水面菲涅尔 / SSR / 波纹已移除，不要加回去，除非用户本轮明确要求。
 
 ---
 
-## 当前画面（2026-12-27）
+## 当前画面（2026-12-28）
+
+画风口径没变。12-28 落地的是性能 Phase 1–4（缓冲减半、Floodfill 读 sampler、TAA/焦散/colortex5 少采、shadow 片元不再写色），细节在 `memory/Iris光影骨架.md`。
 
 已落地：
 
@@ -150,8 +153,9 @@ Vanilla-extract/
 | 文件 | 干什么 |
 | --- | --- |
 | `program/gbuffers_forward.fsh` | 不透明写 G-Buffer；地形算 `computeLocalEmissiveMask` |
-| `program/deferred.fsh` | 主光照、太阳影、体素影、SSCS、雾、Voxy 半透明合成、水下焦散；只写 colortex0 |
+| `program/deferred.fsh` | 主光照、太阳影、体素影、SSCS、雾、Voxy 半透明合成、水下焦散；只写 colortex0。`colortex5` 只在 `#ifdef VOXY` 且真正合成时才采 |
 | `program/shadow.vsh` | 先写体素再畸变 |
+| `program/shadow.fsh` | 只做 `alpha < 0.1` discard，不写颜色。不要加空 DRAWBUFFERS（见上） |
 | `lib/lighting/emissive.glsl` | 100–126 局部自发光 |
 | `lib/voxel/light_colors.glsl` | Photon Rec.2020→Rec.709 色表 |
 | `lib/common/fog.glsl` | 主世界双层薄雾 + 下界线性浓雾 |
@@ -163,12 +167,12 @@ Vanilla-extract/
 
 | 缓冲 | 用途 |
 | --- | --- |
-| colortex0 RGBA16F | 最终/延迟颜色 |
-| colortex1 RGBA16 | lm.xy + AA 遮罩 + 材质标签；`clearColor = 0`（默认清 1.0 会把未写像素当成 Voxy） |
-| colortex2 RGBA16F | TAA 历史，`colortex2Clear = false` |
-| colortex3 RGBA16F | 双八面体法线 |
+| colortex0 R11F_G11F_B10F | 最终/延迟颜色（无 alpha；全包不读 `.a`） |
+| colortex1 RGBA16 | lm.xy + AA 遮罩 + 材质标签；`clearColor = 0`（默认清 1.0 会把未写像素当成 Voxy）。**不要**降成 RGBA8 |
+| colortex2 R11F_G11F_B10F | TAA 历史，`colortex2Clear = false`（无 alpha） |
+| colortex3 RGBA16F | 双八面体法线。**不要**降格式 |
 | colortex4 RGBA8 | ao / microAO / emitAmt / emitMatId |
-| colortex5 RGBA16F | **只给 Voxy 半透明**（`voxy.json` `translucentDrawBuffers: [5]`）。deferred 只读不写 |
+| colortex5 RGBA8 | **只给 Voxy 半透明**（`voxy.json` `translucentDrawBuffers: [5]`，0..1 sRGB + 8-bit alpha）。deferred 只读不写 |
 | colortex6 | deferred 绑定 `minecraft:dynamic/lightmap_1`，不是渲染目标 |
 
 材质标签（`colortex1.a`）：天空 0、地形 0.25、草叶 0.35、多孔 0.45、实体 0.60、Voxy 0.75/0.85。
@@ -235,7 +239,11 @@ Vanilla-extract/
 - 水下 / 失明 / 黑暗 / 下界浓雾：`applyLinearVanillaEnvFog`，只混 `fogColor`。下界用球形距离，避免洞顶方雾角。
 - Iris 1.10.8 的 `fogStart`/`fogEnd` 来自 Sodium `environmentalStart/End`。1.21.11 下界维度属性是 start 10、end 96。主世界不要误伤：判定要 `fogEnd<=112` 且 `fogEnd < far*0.65`。
 
-**水体**：`water.glsl` 只留 `calcUnderwaterCaustics`。`deferred.fsh` 为 `RENDERTARGETS: 0`，不要再往 colortex5 写场景拷贝（会盖掉 Voxy 半透明）。
+**水体**：`water.glsl` 只留 `calcUnderwaterCaustics`。`deferred.fsh` 为 `RENDERTARGETS: 0`，不要再往 colortex5 写场景拷贝（会盖掉 Voxy 半透明）。焦散 3D 查表前有快筛：`isEyeInWater==1`，或 `dist<56` 且 `0.08 < lmcoord.y < 0.964`（露天干地天光 15 级 ≈ 0.96875，浅水顶点最高约 0.953）。不要把 0.964 放宽到盖住干地。
+
+**TAA**：运动态深度膨胀是 5-tap X 形（中心 + 四对角），不是 3×3。`sampleHistoryCatmullRom` 只做 5-tap 双线性，外层 YCoCg AABB 钳历史；不要把 2×2 `texelFetch` min/max 加回去。静止路径仍 `prevUV=uv` + `texelFetch`。
+
+**Floodfill**：`prepare`–`prepare3` 读 `texelFetch(sampler)`、写 `imageStore`。方向体积只在 `prepare3`（`FLOODFILL_FINAL_PASS`）的最终 A 上认真写；前三步暗格可跳过 DIR2。不要改 7 个 image 绑定名。
 
 **NVIDIA**：体素 DDA / 楼梯 AABB 必须运行期循环边界，禁止为「好看」写死可被编译器完全展开的双重循环，历史上会编译栈溢出。
 

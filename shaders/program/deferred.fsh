@@ -94,8 +94,7 @@ vec3 reconstructViewPos(vec2 uv, float depth, mat4 projInv) {
     return viewPos.xyz / max(viewPos.w, 1.0e-5);
 }
 
-vec3 sampleDeferredLightmap1DX(int rowY, float u) {
-    ivec2 lmSize = max(textureSize(colortex6, 0), ivec2(1));
+vec3 sampleDeferredLightmap1DX(int rowY, float u, ivec2 lmSize) {
     float fx = clamp(u * float(lmSize.x) - 0.5, 0.0, float(lmSize.x - 1));
     int x0 = int(floor(fx));
     int x1 = min(x0 + 1, lmSize.x - 1);
@@ -106,8 +105,7 @@ vec3 sampleDeferredLightmap1DX(int rowY, float u) {
     return max(mix(c0, c1, tx), vec3(0.0));
 }
 
-vec3 sampleDeferredLightmap1DY(int colX, float v) {
-    ivec2 lmSize = max(textureSize(colortex6, 0), ivec2(1));
+vec3 sampleDeferredLightmap1DY(int colX, float v, ivec2 lmSize) {
     float fy = clamp(v * float(lmSize.y) - 0.5, 0.0, float(lmSize.y - 1));
     int y0 = int(floor(fy));
     int y1 = min(y0 + 1, lmSize.y - 1);
@@ -124,14 +122,16 @@ void main() {
     vec4 gAlbedo = texture(colortex0, uv);
     vec4 gLight = texture(colortex1, uv);
     float matTag = gLight.a;
-    vec4 voxyTrans = texture(colortex5, uv);
     vec2 invRes = 1.0 / max(vec2(viewWidth, viewHeight), vec2(1.0));
 
     if (matTag < 0.10 || matTag > 0.95) {
         vec3 outRgb = gAlbedo.rgb;
 #ifdef VOXY
-        if (voxyTrans.a > 0.001 && gLight.b < 0.75) {
-            outRgb = outRgb * (1.0 - voxyTrans.a) + voxyTrans.rgb;
+        if (gLight.b < 0.75) {
+            vec4 voxyTrans = texture(colortex5, uv);
+            if (voxyTrans.a > 0.001) {
+                outRgb = outRgb * (1.0 - voxyTrans.a) + voxyTrans.rgb;
+            }
         }
 #endif
         fragColor = vec4(outRgb, 1.0);
@@ -170,23 +170,22 @@ void main() {
     vec3 albedoRgb = gAlbedo.rgb;
     vec3 albedoLinear = pow(max(albedoRgb, vec3(0.0)), vec3(2.2));
 
+    ivec2 lmSize = max(textureSize(colortex6, 0), ivec2(1));
     vec3 lmZeroLin = pow(max(texelFetch(colortex6, ivec2(0, 0), 0).rgb, vec3(0.0)), vec3(2.2));
-    vec3 vanillaSkyLinear = pow(sampleDeferredLightmap1DY(0, lmcoord.y), vec3(2.2));
-    vec3 lmBlockOnlyLin = pow(sampleDeferredLightmap1DX(0, lmcoord.x), vec3(2.2));
+    vec3 vanillaSkyLinear = pow(sampleDeferredLightmap1DY(0, lmcoord.y, lmSize), vec3(2.2));
+    vec3 lmBlockOnlyLin = pow(sampleDeferredLightmap1DX(0, lmcoord.x, lmSize), vec3(2.2));
     vec3 vanillaBlockLinear = max(lmBlockOnlyLin - lmZeroLin, vec3(0.0));
     float vanLuma = dot(vanillaBlockLinear, vec3(0.2126, 0.7152, 0.0722));
     vec4 vox = vec4(0.0);
     vec3 blockLight = vanillaBlockLinear;
-    if (!isVoxy) {
+    if (!isVoxy && vanLuma > 1.0e-5) {
         vox = sampleVoxelColoredLight(playerPos, geoNormal);
-        if (vanLuma > 1.0e-5) {
-            float voxPeak = max(vox.r, max(vox.g, vox.b));
-            float voxLuma = dot(vox.rgb, vec3(0.2126, 0.7152, 0.0722));
-            if (voxPeak > 1.0e-4 && vox.w > 0.001) {
-                vec3 voxHue = vox.rgb / max(mix(voxLuma, voxPeak, 0.35), 1.0e-4);
-                float colorTrust = clamp(vox.w * smoothstep(0.0002, 0.004, voxPeak), 0.0, 1.0);
-                blockLight = mix(vanillaBlockLinear, voxHue * vanLuma, colorTrust);
-            }
+        float voxPeak = max(vox.r, max(vox.g, vox.b));
+        float voxLuma = dot(vox.rgb, vec3(0.2126, 0.7152, 0.0722));
+        if (voxPeak > 1.0e-4 && vox.w > 0.001) {
+            vec3 voxHue = vox.rgb / max(mix(voxLuma, voxPeak, 0.35), 1.0e-4);
+            float colorTrust = clamp(vox.w * smoothstep(0.0002, 0.004, voxPeak), 0.0, 1.0);
+            blockLight = mix(vanillaBlockLinear, voxHue * vanLuma, colorTrust);
         }
     }
 
@@ -249,7 +248,7 @@ void main() {
     if (!isVoxy) {
         float blPeak = max(blockLight.r, max(blockLight.g, blockLight.b));
         float skyPeak = max(finalSkyLight.r, max(finalSkyLight.g, finalSkyLight.b));
-        if (blPeak > 0.0015 && blPeak > skyPeak * 0.06) {
+        if (blPeak > 0.0015 && blPeak > skyPeak * 0.10) {
             blockLight = modulateVoxelBlockLight(
                 blockLight, playerPos, geoNormal, isTerrainFlag, isFoliageFlag, isPorousSurface, vox.w,
                 voxelLightDir, voxelDirWeight, voxelShadowMod
@@ -258,6 +257,11 @@ void main() {
     }
 #endif
 #endif
+
+    float autoRough = 0.0;
+    if (AUTO_SPECULAR_STRENGTH > 0.01) {
+        autoRough = estimateAutoRoughness(albedoRgb, lmcoord.y, wetness, isFoliageFlag);
+    }
 
     float voxDirW = clamp(voxelDirWeight * 2.5, 0.0, 1.0);
     if (voxDirW > 0.02 && dot(voxelLightDir, voxelLightDir) > 1.0e-6) {
@@ -272,14 +276,12 @@ void main() {
         blockLight *= mix(1.0, voxBump, voxDirW);
 #endif
         if (AUTO_SPECULAR_STRENGTH > 0.01) {
-            float roughV = estimateAutoRoughness(albedoRgb, lmcoord.y, wetness, isFoliageFlag);
-            specularLinear += blockLight * calcBlinnGGXSpecular(shadingNormal, viewDir, Lvox, roughV, 0.035) * AUTO_SPECULAR_STRENGTH * 0.24;
+            specularLinear += blockLight * calcBlinnGGXSpecular(shadingNormal, viewDir, Lvox, autoRough, 0.035) * AUTO_SPECULAR_STRENGTH * 0.24;
         }
     }
 
     if (AUTO_SPECULAR_STRENGTH > 0.01) {
-        float rough = estimateAutoRoughness(albedoRgb, lmcoord.y, wetness, isFoliageFlag);
-        float specSun = calcBlinnGGXSpecular(shadingNormal, viewDir, shadowLightDir, rough, 0.035);
+        float specSun = calcBlinnGGXSpecular(shadingNormal, viewDir, shadowLightDir, autoRough, 0.035);
         float specMask = (1.0 - rainStrength * 0.75) * smoothstep(0.02, 0.15, geoNdotL);
         vec3 directTint = isNight ? vec3(0.76, 0.84, 1.02) : vec3(1.03, 1.00, 0.95);
         specularLinear += directTint * sunVis * specSun * specMask * AUTO_SPECULAR_STRENGTH * 0.38;
@@ -293,7 +295,7 @@ void main() {
         float blAmt = max(blockLight.r, max(blockLight.g, blockLight.b));
         bool causticsLikely =
             (isEyeInWater == 1) ||
-            (dist < 56.0 && lmcoord.y > 0.08 && (sunAmt > 0.02 || blAmt > 0.04));
+            (dist < 56.0 && lmcoord.y > 0.08 && lmcoord.y < 0.964 && (sunAmt > 0.02 || blAmt > 0.04));
         if (causticsLikely) {
             ivec3 outCell = ivec3(floor(playerPosToVoxelPos(playerPos + geoNormal * 0.52, cameraPosition)));
             bool voxelSubmerged = isInsideVoxelBounds(outCell) &&
@@ -373,8 +375,11 @@ void main() {
 #endif
 
 #ifdef VOXY
-    if (isVoxy && voxyTrans.a > 0.001) {
-        finalSrgb = finalSrgb * (1.0 - voxyTrans.a) + voxyTrans.rgb;
+    if (isVoxy) {
+        vec4 voxyTrans = texture(colortex5, uv);
+        if (voxyTrans.a > 0.001) {
+            finalSrgb = finalSrgb * (1.0 - voxyTrans.a) + voxyTrans.rgb;
+        }
     }
 #endif
 

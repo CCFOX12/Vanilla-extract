@@ -208,16 +208,22 @@ void main() {
     float emitAmt = 0.0;
     float emitMatId = 0.0;
 #ifdef IS_TERRAIN
-    vec3 worldPos = vPlayerPos + cameraPosition;
-    vec3 blockLocalPos = fract(worldPos);
-    float camDist = length(vPlayerPos);
-    float localEmit = computeLocalEmissiveMask(
-        int(vBlockId + 0.5), color.rgb, blockLocalPos, worldPos, camDist, frameTimeCounter, vEmission
-    );
-    vec2 specUV = texVarActive ? sampleUV : vTexcoord;
-    float specAlpha = texture(specular, specUV).a;
-    if (specAlpha > 0.002 && specAlpha < 0.996) {
-        localEmit = max(localEmit, specAlpha);
+    int blockIdInt = int(vBlockId + 0.5);
+    float localEmit = 0.0;
+    if ((blockIdInt >= 100 && blockIdInt <= 126) || vEmission > 0.05) {
+        vec3 worldPos = vPlayerPos + cameraPosition;
+        vec3 blockLocalPos = fract(worldPos);
+        float camDist = length(vPlayerPos);
+        localEmit = computeLocalEmissiveMask(
+            blockIdInt, color.rgb, blockLocalPos, worldPos, camDist, frameTimeCounter, vEmission
+        );
+    }
+    if (localEmit < 0.99) {
+        vec2 specUV = texVarActive ? sampleUV : vTexcoord;
+        float specAlpha = texture(specular, specUV).a;
+        if (specAlpha > 0.002 && specAlpha < 0.996) {
+            localEmit = max(localEmit, specAlpha);
+        }
     }
     emitAmt = clamp(localEmit, 0.0, 1.0);
     emitMatId = 0.0;
@@ -247,9 +253,10 @@ void main() {
     vec3 lmBlockOnlyLin = pow(max(sampleLightmap(vec2(clamp(vLmcoord.x, 0.03125, 0.96875), 0.03125)).rgb, vec3(0.0)), vec3(2.2));
     vec3 vanillaBlockLinear = max(lmBlockOnlyLin - lmZeroLin, vec3(0.0));
     float vanLuma = dot(vanillaBlockLinear, vec3(0.2126, 0.7152, 0.0722));
-    vec4 vox = sampleVoxelColoredLight(vPlayerPos, nrm);
+    vec4 vox = vec4(0.0);
     vec3 blockLight = vanillaBlockLinear;
     if (vanLuma > 1.0e-5) {
+        vox = sampleVoxelColoredLight(vPlayerPos, nrm);
         float voxPeak = max(vox.r, max(vox.g, vox.b));
         float voxLuma = dot(vox.rgb, vec3(0.2126, 0.7152, 0.0722));
         if (voxPeak > 1.0e-4 && vox.w > 0.001) {
@@ -273,10 +280,12 @@ void main() {
 #ifdef VOXEL_SHADOW_ENABLED
 #if VOXEL_SHADOW_ENABLED == 1
 #if !defined(IS_HAND) && !defined(IS_WATER)
-    blockLight = modulateVoxelBlockLight(
-        blockLight, vPlayerPos, nrm, isTerrainFlag, isFoliageFlag, isPorousSurface, vox.w,
-        voxelLightDir, voxelDirWeight, voxelShadowMod
-    );
+    if (vanLuma > 1.0e-5 && vox.w >= 0.02) {
+        blockLight = modulateVoxelBlockLight(
+            blockLight, vPlayerPos, nrm, isTerrainFlag, isFoliageFlag, isPorousSurface, vox.w,
+            voxelLightDir, voxelDirWeight, voxelShadowMod
+        );
+    }
 #endif
 #endif
 #endif

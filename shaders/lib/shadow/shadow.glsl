@@ -11,7 +11,6 @@ uniform vec3 cameraPosition;
 
 uniform sampler2D shadowtex0;
 uniform sampler2D shadowtex1;
-uniform sampler2D shadowcolor0;
 uniform mat4 shadowModelView;
 uniform mat4 shadowProjection;
 #ifndef UNIFORM_SHADOW_LIGHT_POSITION
@@ -27,21 +26,37 @@ uniform mat4 gbufferModelViewInverse;
 uniform float rainStrength;
 #endif
 
-vec2 vogelDisk(int i, int n) {
-    float r = sqrt((float(i) + 0.5) / float(n));
-    float theta = float(i) * 2.399963229728653;
-    return vec2(cos(theta), sin(theta)) * r;
-}
+const vec2 kVogel6[6] = vec2[6](
+    vec2(+0.2886751, +0.0000000),
+    vec2(-0.3686844, +0.3377451),
+    vec2(+0.0564331, -0.6430256),
+    vec2(+0.4647029, +0.6061226),
+    vec2(-0.8527869, -0.1508460),
+    vec2(+0.8078342, -0.5138780)
+);
 
-vec3 sampleShadowTap(vec2 uv, float cmpZ) {
+const vec2 kVogel10[10] = vec2[10](
+    vec2(+0.2236068, +0.0000000),
+    vec2(-0.2855817, +0.2616163),
+    vec2(+0.0437129, -0.4980855),
+    vec2(+0.3599573, +0.4695005),
+    vec2(-0.6605659, -0.1168448),
+    vec2(+0.6257457, -0.3980482),
+    vec2(-0.2092997, +0.7785844),
+    vec2(-0.3991572, -0.7685529),
+    vec2(+0.8660114, +0.3162660),
+    vec2(-0.9009406, +0.3718952)
+);
+
+float sampleShadowTap(vec2 uv, float cmpZ) {
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
-        return vec3(1.0);
+        return 1.0;
     }
     float depthOpaque = texture(shadowtex1, uv).r;
     if (depthOpaque < cmpZ) {
-        return vec3(0.0);
+        return 0.0;
     }
-    return vec3(1.0);
+    return 1.0;
 }
 
 vec3 computePixelLockedShadow(vec3 playerPos, vec3 geoNormal, float skyLmY, bool isTerrain, bool isFoliage) {
@@ -78,9 +93,7 @@ vec3 computePixelLockedShadow(vec3 playerPos, vec3 geoNormal, float skyLmY, bool
     float pixelMargin = (isTerrain && SHADOW_PIXEL_RES > 0) ? (0.45 / float(SHADOW_PIXEL_RES)) : 0.0;
     float slopeScale = mix(1.35, 0.65, clamp(abs(NdotL), 0.0, 1.0));
     float normalBias = clamp(localTexel * slopeScale + pixelMargin * 0.20, 0.008, 0.24);
-    vec3 biasedPlayerPos = evalPos + geoNormal * normalBias;
-
-    vec4 shadowClip = shadowProjection * (shadowModelView * vec4(biasedPlayerPos, 1.0));
+    vec4 shadowClip = estClip + shadowProjection * vec4(mat3(shadowModelView) * (geoNormal * normalBias), 0.0);
     float finalDistort;
     vec3 shadowNDC = distortShadowClipPos(shadowClip.xyz / shadowClip.w, finalDistort);
     vec3 shadowScreen = shadowNDC * 0.5 + 0.5;
@@ -93,7 +106,7 @@ vec3 computePixelLockedShadow(vec3 playerPos, vec3 geoNormal, float skyLmY, bool
     float caveGuard = smoothstep(0.04, 0.16, skyLmY);
     float weatherFade = 1.0 - rainStrength * 0.85;
     float softness = float(SHADOW_SOFTNESS);
-    vec3 vis;
+    float vis;
 
     if (softness <= 0.01) {
         vis = sampleShadowTap(shadowScreen.xy, shadowScreen.z - 0.00025);
@@ -105,7 +118,7 @@ vec3 computePixelLockedShadow(vec3 playerPos, vec3 geoNormal, float skyLmY, bool
         int blockerCount = 0;
 
         for (int i = 0; i < 6; i++) {
-            vec2 uv = shadowScreen.xy + vogelDisk(i, 6) * searchRadiusUV;
+            vec2 uv = shadowScreen.xy + kVogel6[i] * searchRadiusUV;
             if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) {
                 continue;
             }
@@ -118,15 +131,17 @@ vec3 computePixelLockedShadow(vec3 playerPos, vec3 geoNormal, float skyLmY, bool
 
         if (blockerCount == 0) {
             vis = sampleShadowTap(shadowScreen.xy, searchCmp);
+        } else if (blockerCount == 6 && sampleShadowTap(shadowScreen.xy, searchCmp) < 0.5) {
+            vis = 0.0;
         } else {
             avgBlockerDepth /= float(blockerCount);
             float blockerDist = clamp((shadowScreen.z - avgBlockerDepth) * 45.0, 0.0, 1.0);
             float worldPenumbra = mix(0.010, 0.120, smoothstep(0.03, 0.65, blockerDist)) * softness;
             float filterRadiusUV = clamp(worldPenumbra * worldToUV, 0.00015, 0.0042);
             float cmpZ = shadowScreen.z - 0.00025 - filterRadiusUV * 0.08;
-            vis = vec3(0.0);
+            vis = 0.0;
             for (int i = 0; i < 10; i++) {
-                vec2 uv = shadowScreen.xy + vogelDisk(i, 10) * filterRadiusUV;
+                vec2 uv = shadowScreen.xy + kVogel10[i] * filterRadiusUV;
                 vis += sampleShadowTap(uv, cmpZ);
             }
             vis /= 10.0;
@@ -135,19 +150,14 @@ vec3 computePixelLockedShadow(vec3 playerPos, vec3 geoNormal, float skyLmY, bool
 
 #if SHADOW_PENUMBRA_STEPS > 0
     if (softness > 0.01) {
-        float peak = max(vis.r, max(vis.g, vis.b));
-        if (peak > 1.0e-4) {
-            float steps = float(SHADOW_PENUMBRA_STEPS);
-            float qPeak = floor(peak * steps + 0.5) / steps;
-            vis *= (qPeak / peak);
-        } else {
-            vis = vec3(0.0);
-        }
+        float steps = float(SHADOW_PENUMBRA_STEPS);
+        float qVis = floor(vis * steps + 0.5) / steps;
+        vis = (vis > 1.0e-4) ? qVis : 0.0;
     }
 #endif
 
-    vis = mix(vec3(1.0), vis, distFade);
-    return vis * (facing * horizonFade * caveGuard * weatherFade);
+    vis = mix(1.0, vis, distFade);
+    return vec3(vis * (facing * horizonFade * caveGuard * weatherFade));
 }
 
 #endif

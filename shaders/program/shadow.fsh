@@ -5,12 +5,9 @@ uniform sampler2D gtexture;
 in vec2 vTexcoord;
 in vec4 vColor;
 
-layout(location = 0) out vec4 fragColor;
-
 void main() {
-    vec4 color = texture(gtexture, vTexcoord) * vColor;
-    if (color.a < 0.1) {
+    float alpha = texture(gtexture, vTexcoord).a * vColor.a;
+    if (alpha < 0.1) {
         discard;
     }
-    fragColor = color;
 }

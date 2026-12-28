@@ -78,14 +78,7 @@ vec3 sampleHistoryCatmullRom(sampler2D tex, vec2 uv, vec2 texSize) {
     result += texture(tex, vec2(texPos3.x, texPos12.y)).rgb * (w3.x * w12.y);
     result += texture(tex, vec2(texPos12.x, texPos3.y)).rgb * (w12.x * w3.y);
 
-    ivec2 p0 = ivec2(floor(samplePos - 0.5));
-    vec3 c00 = texelFetch(tex, p0, 0).rgb;
-    vec3 c10 = texelFetch(tex, p0 + ivec2(1, 0), 0).rgb;
-    vec3 c01 = texelFetch(tex, p0 + ivec2(0, 1), 0).rgb;
-    vec3 c11 = texelFetch(tex, p0 + ivec2(1, 1), 0).rgb;
-    vec3 nMin = min(min(c00, c10), min(c01, c11));
-    vec3 nMax = max(max(c00, c10), max(c01, c11));
-    return clamp(result, nMin, nMax);
+    return max(result, vec3(0.0));
 }
 
 bool isCameraFullyStill() {
@@ -120,15 +113,20 @@ vec2 computePreviousUV(sampler2D depthTex, vec2 uv, out float closestDepth, out 
 
     closestDepth = 1.0;
     vec2 bestUV = uv;
+    const vec2 kDepthOffsets5[5] = vec2[5](
+        vec2( 0.0,  0.0),
+        vec2(-1.0, -1.0),
+        vec2( 1.0, -1.0),
+        vec2(-1.0,  1.0),
+        vec2( 1.0,  1.0)
+    );
 
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 sampleUV = uv + vec2(float(x), float(y)) * invRes;
-            float d = texture(depthTex, sampleUV).r;
-            if (d < closestDepth) {
-                closestDepth = d;
-                bestUV = sampleUV;
-            }
+    for (int i = 0; i < 5; i++) {
+        vec2 sampleUV = uv + kDepthOffsets5[i] * invRes;
+        float d = texture(depthTex, sampleUV).r;
+        if (d < closestDepth) {
+            closestDepth = d;
+            bestUV = sampleUV;
         }
     }
 
@@ -138,14 +136,12 @@ vec2 computePreviousUV(sampler2D depthTex, vec2 uv, out float closestDepth, out 
     if (isSky) {
         float closestVxDepth = 1.0;
         vec2 bestVxUV = uv;
-        for (int y = -1; y <= 1; y++) {
-            for (int x = -1; x <= 1; x++) {
-                vec2 sUV = uv + vec2(float(x), float(y)) * invRes;
-                float d = min(texture(vxDepthTexOpaque, sUV).r, texture(vxDepthTexTrans, sUV).r);
-                if (d < closestVxDepth) {
-                    closestVxDepth = d;
-                    bestVxUV = sUV;
-                }
+        for (int i = 0; i < 5; i++) {
+            vec2 sUV = uv + kDepthOffsets5[i] * invRes;
+            float d = min(texture(vxDepthTexOpaque, sUV).r, texture(vxDepthTexTrans, sUV).r);
+            if (d < closestVxDepth) {
+                closestVxDepth = d;
+                bestVxUV = sUV;
             }
         }
         if (closestVxDepth < 0.99999) {
@@ -209,7 +205,9 @@ vec3 applyTAA(sampler2D currTex, sampler2D histTex, sampler2D maskTex, sampler2D
 
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
-            vec3 s = rgbToYCoCg(max(texture(currTex, uv + vec2(float(x), float(y)) * invRes).rgb, vec3(0.0)));
+            vec3 s = (x == 0 && y == 0)
+                ? rgbToYCoCg(curr)
+                : rgbToYCoCg(max(texture(currTex, uv + vec2(float(x), float(y)) * invRes).rgb, vec3(0.0)));
             m1 += s;
             m2 += s * s;
             minC = min(minC, s);
